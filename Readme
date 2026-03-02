@@ -1,0 +1,167 @@
+❤️ HeartPrompt
+Prompt-Driven Data Analysis with Human Verification
+
+When prompts meet patient data.
+
+HeartPrompt is an experimental research project that evaluates how different prompting strategies impact AI-driven data analysis. Using a synthetic heart attack dataset of 1,000 patients, this project compares five prompting techniques — from Zero-Shot to Vibe Coding — and critically evaluates their analytical depth, reliability, and hallucination control.
+
+This repository demonstrates that better prompting leads to better reasoning — but only when combined with human verification.
+
+📊 Project Overview
+
+Dataset
+
+1,000 patients
+
+8 variables
+
+Gender
+
+Age
+
+Blood Pressure (mmHg)
+
+Cholesterol (mg/dL)
+
+Diabetes Status
+
+Smoking Status
+
+Chest Pain Type
+
+Treatment
+
+The dataset is synthetic, intentionally constructed to test whether AI can detect:
+
+Near-zero correlations
+
+Balanced treatment distributions
+
+Randomized clinical assignments
+
+Lack of meaningful risk separation
+
+🧠 Prompting Techniques Compared
+1️⃣ Zero-Shot Prompting
+
+No examples. No structure. Just a raw analytical request.
+
+Result:
+Accurate statistics, shallow insights, generic conclusions.
+
+2️⃣ One-Shot Prompting
+
+One structured example provided before the real task.
+
+Result:
+Triggered correlation analysis → revealed synthetic data pattern.
+
+3️⃣ Multi-Shot Prompting
+
+Two structured examples from different domains.
+
+Result:
+Unlocked subgroup analysis and meaningful segmentation logic.
+
+4️⃣ Structured Prompting
+
+Role assignment + step-by-step instructions + output constraints.
+
+Result:
+Most reliable technique overall. High control, low hallucination risk.
+
+5️⃣ Vibe Coding (Iterative Prompting)
+
+Progressive refinement across multiple prompts.
+
+Result:
+Best for discovery-driven exploration.
+Human judgment drives insight evolution.
+
+🔍 Key Findings
+
+Zero-shot responses are statistically correct but analytically shallow.
+
+Example-driven prompting dramatically increases reasoning depth.
+
+Structured prompts produce the most reliable and formatted outputs.
+
+Iterative prompting mirrors real-world human data exploration.
+
+AI does not autonomously “discover” depth — it executes direction.
+
+Human verification remains critical.
+
+🧪 What This Project Demonstrates
+
+✔ Prompt design affects reasoning quality
+✔ AI mirrors structure provided in examples
+✔ Synthetic data can be detected via correlation and treatment logic
+✔ Human-guided refinement produces the strongest insights
+
+🖥️ Dashboard
+
+This repository includes an interactive HTML dashboard:
+
+HeartPrompt_Dashboard.html
+
+It contains:
+
+KPI summaries
+
+Correlation visualizations
+
+Subgroup analysis
+
+Treatment breakdowns
+
+Prompt comparison scoring
+
+Iteration timeline (Vibe Coding)
+
+To run locally:
+
+Download the repository
+Open HeartPrompt_Dashboard.html in your browser
+
+No installation required.
+
+🧭 Why This Matters
+
+As AI becomes integrated into healthcare, finance, and research:
+
+Prompt engineering becomes analytical engineering.
+
+Model output must be verified before decisions are made.
+
+Depth is not automatic — it is guided.
+
+This project highlights the difference between:
+
+Asking a model a question
+vs
+Designing a thinking process
+
+📌 Future Improvements
+
+Add real-world clinical dataset comparison
+
+Integrate automated hallucination detection scoring
+
+Compare multiple LLMs
+
+Add reproducible notebook version (Python / Jupyter)
+
+Add quantitative evaluation metrics
+
+📚 Repository Structure
+├── HeartPrompt_Dashboard.html
+├── README.md
+⚠️ Disclaimer
+
+The dataset used is synthetic and must not be used for real clinical decisions.
+This project is for research and educational purposes only.
+
+👤 Author
+
+Prompt-driven data experimentation and structured AI reasoning research.
