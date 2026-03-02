@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HeartPrompt — Prompt Type Analysis Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════
+   ROOT & RESET
+═══════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#080d14;
+  --surface:#0e1623;
+  --surface2:#141f30;
+  --surface3:#1c2d45;
+  --border:#1e3050;
+  --border2:#243a58;
+  --red:#e84040;
+  --red2:#ff6b6b;
+  --red-dim:rgba(232,64,64,0.12);
+  --amber:#f0a500;
+  --teal:#0fb8a0;
+  --blue:#4a9eff;
+  --blue-dim:rgba(74,158,255,0.1);
+  --text:#e8edf5;
+  --text2:#9bb3cc;
+  --text3:#5a7a99;
+  --white:#ffffff;
+  --font-display:'Playfair Display',serif;
+  --font-ui:'Syne',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-ui);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+/* grain overlay */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:9999;opacity:0.6;
+}
+
+/* ═══════════════════════════════════════════════════
+   NAV
+═══════════════════════════════════════════════════ */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 2.5rem;height:60px;
+  background:rgba(8,13,20,0.92);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(12px);
+}
+.nav-logo{
+  font-family:var(--font-display);font-size:1.15rem;
+  color:var(--white);letter-spacing:.02em;
+  cursor:pointer;
+}
+.nav-logo span{color:var(--red);}
+.nav-links{display:flex;gap:.25rem;}
+.nav-link{
+  background:none;border:none;cursor:pointer;
+  font-family:var(--font-mono);font-size:.7rem;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--text3);
+  padding:.4rem .8rem;border-radius:4px;
+  transition:color .2s,background .2s;
+}
+.nav-link:hover,.nav-link.active{color:var(--text);background:var(--surface2);}
+.nav-link.active{color:var(--red);border:1px solid var(--border);}
+
+/* ═══════════════════════════════════════════════════
+   PAGES
+═══════════════════════════════════════════════════ */
+.page{display:none;padding-top:60px;min-height:100vh;animation:fadeIn .4s ease;}
+.page.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+
+/* ═══════════════════════════════════════════════════
+   HOME PAGE
+═══════════════════════════════════════════════════ */
+.hero{
+  padding:5rem 2.5rem 3rem;
+  max-width:1300px;margin:0 auto;
+  display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;
+}
+.hero-left{}
+.eyebrow{
+  font-family:var(--font-mono);font-size:.68rem;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--red);margin-bottom:1rem;
+  display:flex;align-items:center;gap:.6rem;
+}
+.eyebrow::before{content:'';display:block;width:28px;height:1px;background:var(--red);}
+h1.hero-title{
+  font-family:var(--font-display);
+  font-size:clamp(2.8rem,5vw,4.2rem);
+  line-height:1.05;color:var(--white);margin-bottom:1.2rem;
+}
+h1.hero-title em{color:var(--red);font-style:italic;}
+.hero-sub{
+  color:var(--text2);font-size:.97rem;line-height:1.7;
+  font-weight:400;max-width:460px;margin-bottom:2rem;
+}
+.hero-stats{display:flex;gap:2rem;}
+.hero-stat-val{
+  font-family:var(--font-display);font-size:2.2rem;color:var(--white);
+  line-height:1;
+}
+.hero-stat-label{font-family:var(--font-mono);font-size:.65rem;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;margin-top:.3rem;}
+
+.hero-right{
+  display:grid;grid-template-columns:1fr 1fr;gap:1rem;
+}
+.mini-kpi{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:1.2rem;position:relative;overflow:hidden;
+  cursor:pointer;transition:border-color .2s,transform .2s;
+}
+.mini-kpi:hover{border-color:var(--border2);transform:translateY(-2px);}
+.mini-kpi::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:var(--kpi-color,var(--blue));
+}
+.mini-kpi-val{font-family:var(--font-display);font-size:1.9rem;color:var(--white);line-height:1;}
+.mini-kpi-label{font-family:var(--font-mono);font-size:.62rem;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-top:.4rem;}
+.mini-kpi-sub{font-size:.75rem;color:var(--text2);margin-top:.3rem;}
+
+/* Prompt Cards Grid */
+.cards-section{padding:1rem 2.5rem 4rem;max-width:1300px;margin:0 auto;}
+.section-title{
+  font-family:var(--font-display);font-size:1.7rem;color:var(--white);
+  margin-bottom:.4rem;
+}
+.section-sub{color:var(--text3);font-size:.85rem;font-family:var(--font-mono);margin-bottom:2rem;}
+
+.cards-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem;}
+@media(max-width:1000px){.cards-grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:640px){.cards-grid{grid-template-columns:1fr;}.hero{grid-template-columns:1fr;}}
+
+.prompt-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;padding:1.8rem;
+  cursor:pointer;position:relative;overflow:hidden;
+  transition:border-color .25s,transform .25s,box-shadow .25s;
+  display:flex;flex-direction:column;gap:1rem;
+}
+.prompt-card::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at top left,var(--card-glow,rgba(74,158,255,0.04)),transparent 60%);
+  pointer-events:none;
+}
+.prompt-card:hover{
+  border-color:var(--card-accent,var(--blue));
+  transform:translateY(-4px);
+  box-shadow:0 12px 40px rgba(0,0,0,.4);
+}
+.card-number{
+  font-family:var(--font-mono);font-size:.65rem;letter-spacing:.15em;
+  color:var(--card-accent,var(--blue));text-transform:uppercase;
+  display:flex;align-items:center;gap:.5rem;
+}
+.card-number::after{content:'';flex:1;height:1px;background:currentColor;opacity:.3;}
+.card-icon{font-size:2rem;margin-bottom:.2rem;}
+.card-title{font-family:var(--font-display);font-size:1.35rem;color:var(--white);line-height:1.2;}
+.card-desc{font-size:.83rem;color:var(--text2);line-height:1.65;}
+.card-tags{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem;}
+.tag{
+  font-family:var(--font-mono);font-size:.6rem;letter-spacing:.08em;
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--text3);padding:.2rem .6rem;border-radius:999px;
+  text-transform:uppercase;
+}
+.card-cta{
+  margin-top:auto;display:flex;align-items:center;gap:.5rem;
+  font-family:var(--font-mono);font-size:.7rem;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--card-accent,var(--blue));
+  opacity:.7;transition:opacity .2s;
+}
+.prompt-card:hover .card-cta{opacity:1;}
+.card-cta::after{content:'→';transition:transform .2s;}
+.prompt-card:hover .card-cta::after{transform:translateX(4px);}
+
+/* ═══════════════════════════════════════════════════
+   INNER DASHBOARD PAGES
+═══════════════════════════════════════════════════ */
+.dash-header{
+  padding:2.5rem 2.5rem 1.5rem;max-width:1300px;margin:0 auto;
+  border-bottom:1px solid var(--border);
+}
+.dash-breadcrumb{
+  font-family:var(--font-mono);font-size:.68rem;letter-spacing:.12em;
+  color:var(--text3);text-transform:uppercase;margin-bottom:.8rem;
+  display:flex;align-items:center;gap:.5rem;cursor:pointer;
+}
+.dash-breadcrumb:hover{color:var(--text2);}
+.dash-title{font-family:var(--font-display);font-size:clamp(1.8rem,3vw,2.8rem);color:var(--white);line-height:1.1;}
+.dash-subtitle{color:var(--text2);font-size:.9rem;margin-top:.5rem;max-width:600px;line-height:1.6;}
+.dash-meta{
+  display:flex;gap:1.5rem;margin-top:1rem;
+  font-family:var(--font-mono);font-size:.68rem;color:var(--text3);
+}
+.dash-meta span{display:flex;align-items:center;gap:.3rem;}
+
+.dash-body{padding:2rem 2.5rem 4rem;max-width:1300px;margin:0 auto;}
+
+/* KPI row */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:2rem;}
+.kpi-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:1.1rem 1.3rem;position:relative;overflow:hidden;
+}
+.kpi-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kpi-c,var(--blue));}
+.kpi-val{font-family:var(--font-display);font-size:2rem;color:var(--white);line-height:1;}
+.kpi-lbl{font-family:var(--font-mono);font-size:.6rem;letter-spacing:.12em;color:var(--text3);text-transform:uppercase;margin-top:.3rem;}
+.kpi-note{font-size:.72rem;color:var(--text2);margin-top:.25rem;}
+
+/* Chart grid */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem;}
+.chart-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.5rem;margin-bottom:1.5rem;}
+.chart-full{grid-column:1/-1;}
+@media(max-width:900px){.chart-grid,.chart-grid-3{grid-template-columns:1fr;}}
+
+.chart-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;padding:1.5rem;
+}
+.chart-card h3{font-family:var(--font-display);font-size:1.05rem;color:var(--white);margin-bottom:.25rem;}
+.chart-card p{font-size:.78rem;color:var(--text3);margin-bottom:1.2rem;line-height:1.5;}
+.chart-wrap{position:relative;}
+.chart-wrap canvas{max-height:260px;}
+
+/* Insight cards */
+.insight-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;}
+@media(max-width:700px){.insight-grid{grid-template-columns:1fr;}}
+.insight-card{
+  background:var(--surface2);border:1px solid var(--border);
+  border-left:3px solid var(--ins-c,var(--blue));
+  border-radius:0 12px 12px 0;padding:1.2rem 1.4rem;
+}
+.insight-card h4{font-size:.8rem;font-family:var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ins-c,var(--blue));margin-bottom:.5rem;}
+.insight-card p{font-size:.85rem;color:var(--text2);line-height:1.65;}
+
+/* Prompt display */
+.prompt-display{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:12px;padding:1.4rem;margin-bottom:1.5rem;
+}
+.prompt-display-label{font-family:var(--font-mono);font-size:.65rem;letter-spacing:.15em;text-transform:uppercase;color:var(--blue);margin-bottom:.6rem;}
+.prompt-text{font-family:var(--font-mono);font-size:.8rem;color:var(--text2);line-height:1.7;white-space:pre-wrap;}
+
+/* Bar chart custom */
+.bar-list{display:flex;flex-direction:column;gap:.8rem;}
+.bar-item{}
+.bar-row{display:flex;align-items:center;gap:.8rem;}
+.bar-label{font-size:.75rem;color:var(--text2);width:130px;flex-shrink:0;}
+.bar-track{flex:1;height:8px;background:var(--surface3);border-radius:999px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:999px;transition:width 1.2s cubic-bezier(.16,1,.3,1);}
+.bar-val{font-family:var(--font-mono);font-size:.73rem;color:var(--text);width:42px;text-align:right;flex-shrink:0;}
+.bar-item .bar-sub{font-size:.68rem;color:var(--text3);margin-top:.2rem;padding-left:138px;}
+
+/* Table */
+.data-table{width:100%;border-collapse:collapse;font-size:.8rem;}
+.data-table th{background:var(--surface3);color:var(--text2);font-family:var(--font-mono);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;padding:.7rem 1rem;text-align:left;border-bottom:1px solid var(--border);}
+.data-table td{padding:.65rem 1rem;border-bottom:1px solid var(--border);color:var(--text2);}
+.data-table tr:last-child td{border-bottom:none;}
+.data-table tr:hover td{background:var(--surface2);}
+.data-table .highlight{color:var(--white);font-weight:600;}
+.data-table .badge{display:inline-block;padding:.15rem .5rem;border-radius:4px;font-family:var(--font-mono);font-size:.62rem;letter-spacing:.05em;}
+.badge-red{background:var(--red-dim);color:var(--red2);}
+.badge-blue{background:var(--blue-dim);color:var(--blue);}
+.badge-green{background:rgba(15,184,160,.12);color:var(--teal);}
+.badge-amber{background:rgba(240,165,0,.12);color:var(--amber);}
+
+/* Comparison grid */
+.compare-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:.8rem;margin-bottom:1.5rem;}
+@media(max-width:900px){.compare-grid{grid-template-columns:repeat(2,1fr);}}
+.compare-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1rem;}
+.compare-card h4{font-family:var(--font-mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:.6rem;}
+.compare-metric{margin-bottom:.6rem;}
+.compare-metric-label{font-size:.7rem;color:var(--text3);margin-bottom:.2rem;}
+.compare-metric-bar{height:5px;background:var(--surface3);border-radius:999px;overflow:hidden;}
+.compare-metric-fill{height:100%;border-radius:999px;}
+.compare-score{font-family:var(--font-display);font-size:1.6rem;color:var(--white);margin-top:.5rem;}
+
+/* Vibe iteration timeline */
+.timeline{display:flex;flex-direction:column;gap:0;}
+.timeline-item{display:flex;gap:1.2rem;position:relative;}
+.timeline-line{display:flex;flex-direction:column;align-items:center;}
+.timeline-dot{width:32px;height:32px;border-radius:50%;border:2px solid var(--td-color,var(--blue));display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:.7rem;color:var(--td-color,var(--blue));flex-shrink:0;background:var(--surface);}
+.timeline-connector{width:2px;flex:1;background:var(--border);margin:4px 0;}
+.timeline-item:last-child .timeline-connector{display:none;}
+.timeline-content{padding:.2rem 0 2rem;}
+.timeline-title{font-size:.85rem;font-weight:600;color:var(--white);margin-bottom:.3rem;}
+.timeline-prompt{font-family:var(--font-mono);font-size:.72rem;color:var(--text3);background:var(--surface2);padding:.5rem .8rem;border-radius:6px;margin-bottom:.5rem;border-left:2px solid var(--td-color,var(--blue));}
+.timeline-result{font-size:.78rem;color:var(--text2);line-height:1.6;}
+.timeline-score{display:inline-flex;align-items:center;gap:.4rem;margin-top:.4rem;font-family:var(--font-mono);font-size:.65rem;color:var(--td-color,var(--blue));}
+
+/* ═══════════════════════════════════════════════════
+   OVERVIEW PAGE
+═══════════════════════════════════════════════════ */
+.overview-grid{display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;margin-bottom:1.5rem;}
+@media(max-width:900px){.overview-grid{grid-template-columns:1fr;}}
+
+/* ═══════════════════════════════════════════════════
+   SCROLLBAR
+═══════════════════════════════════════════════════ */
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:999px;}
+
+/* ═══════════════════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════════════════ */
+@keyframes countUp{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+.animate-in{animation:countUp .5s ease both;}
+.delay-1{animation-delay:.05s;}.delay-2{animation-delay:.1s;}.delay-3{animation-delay:.15s;}.delay-4{animation-delay:.2s;}.delay-5{animation-delay:.25s;}
+
+/* pulse dot */
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--teal);display:inline-block;position:relative;}
+.pulse-dot::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--teal);animation:pulse 2s ease infinite;}
+@keyframes pulse{0%{transform:scale(1);opacity:1;}100%{transform:scale(2.5);opacity:0;}}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo" onclick="showPage('home')">Heart<span>Prompt</span></div>
+  <div class="nav-links">
+    <button class="nav-link active" onclick="showPage('home')" id="nav-home">Home</button>
+    <button class="nav-link" onclick="showPage('overview')" id="nav-overview">Overview</button>
+    <button class="nav-link" onclick="showPage('p1')" id="nav-p1">Zero-Shot</button>
+    <button class="nav-link" onclick="showPage('p2')" id="nav-p2">One-Shot</button>
+    <button class="nav-link" onclick="showPage('p3')" id="nav-p3">Multi-Shot</button>
+    <button class="nav-link" onclick="showPage('p4')" id="nav-p4">Structured</button>
+    <button class="nav-link" onclick="showPage('p5')" id="nav-p5">Vibe Coding</button>
+    <button class="nav-link" onclick="showPage('p6')" id="nav-p6">Reflection</button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════ HOME PAGE ═══════════════════════ -->
+<div class="page active" id="page-home">
+  <div class="hero">
+    <div class="hero-left animate-in">
+      <div class="eyebrow">Clinical AI Research · Heart Attack Dataset</div>
+      <h1 class="hero-title">When Prompts<br><em>Meet</em> Patient Data</h1>
+      <p class="hero-sub">A complete analysis of how five different prompting strategies — from zero-shot to vibe coding — perform when applied to real cardiac patient data. 1,000 patients. 8 variables. One big question: does better prompting mean better analysis?</p>
+      <div class="hero-stats">
+        <div><div class="hero-stat-val">1,000</div><div class="hero-stat-label">Patients</div></div>
+        <div><div class="hero-stat-val">5</div><div class="hero-stat-label">Prompt Types</div></div>
+        <div><div class="hero-stat-val">8</div><div class="hero-stat-label">Variables</div></div>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div class="mini-kpi animate-in delay-1" style="--kpi-color:var(--red);" onclick="showPage('p1')">
+        <div class="mini-kpi-val">60.3</div>
+        <div class="mini-kpi-label">Mean Age (yrs)</div>
+        <div class="mini-kpi-sub">Range: 30 – 89</div>
+      </div>
+      <div class="mini-kpi animate-in delay-2" style="--kpi-color:var(--amber);" onclick="showPage('p3')">
+        <div class="mini-kpi-val">145</div>
+        <div class="mini-kpi-label">Mean BP (mmHg)</div>
+        <div class="mini-kpi-sub">Stage 1 hypertension</div>
+      </div>
+      <div class="mini-kpi animate-in delay-3" style="--kpi-color:var(--teal);" onclick="showPage('p4')">
+        <div class="mini-kpi-val">51.7%</div>
+        <div class="mini-kpi-label">Diabetic</div>
+        <div class="mini-kpi-sub">517 of 1,000</div>
+      </div>
+      <div class="mini-kpi animate-in delay-4" style="--kpi-color:var(--blue);" onclick="showPage('p2')">
+        <div class="mini-kpi-val">~0.00</div>
+        <div class="mini-kpi-label">All Correlations</div>
+        <div class="mini-kpi-sub">Synthetic data flag</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cards-section">
+    <div class="section-title">Five Prompting Techniques</div>
+    <div class="section-sub">// Click any card to open its full analysis dashboard</div>
+    <div class="cards-grid">
+
+      <div class="prompt-card animate-in delay-1" style="--card-accent:var(--red);--card-glow:rgba(232,64,64,0.06);" onclick="showPage('p1')">
+        <div class="card-number">Part 01 · Zero-Shot</div>
+        <div class="card-icon">🎯</div>
+        <div class="card-title">No Context, No Examples</div>
+        <div class="card-desc">Ask the model cold — no hints, no format guidance, no examples. Just the raw question. See how far natural language understanding alone can carry the analysis.</div>
+        <div class="card-tags"><span class="tag">EDA</span><span class="tag">Distribution</span><span class="tag">Baseline</span></div>
+        <div class="card-cta">Open Dashboard</div>
+      </div>
+
+      <div class="prompt-card animate-in delay-2" style="--card-accent:var(--amber);--card-glow:rgba(240,165,0,0.06);" onclick="showPage('p2')">
+        <div class="card-number">Part 02 · One-Shot</div>
+        <div class="card-icon">📎</div>
+        <div class="card-title">One Example Changes Everything</div>
+        <div class="card-desc">A single worked example before the real question. The model mirrors the structure and depth — and in doing so, accidentally reveals the most important finding in the dataset.</div>
+        <div class="card-tags"><span class="tag">Correlation</span><span class="tag">Structure</span><span class="tag">Pattern</span></div>
+        <div class="card-cta">Open Dashboard</div>
+      </div>
+
+      <div class="prompt-card animate-in delay-3" style="--card-accent:var(--teal);--card-glow:rgba(15,184,160,0.06);" onclick="showPage('p3')">
+        <div class="card-number">Part 03 · Multi-Shot</div>
+        <div class="card-icon">🔬</div>
+        <div class="card-title">Depth Through Examples</div>
+        <div class="card-desc">Two worked examples from completely different domains seed a pattern-recognition mindset. The result: age-group breakdowns, risk combinations, and the first genuinely clinical insights.</div>
+        <div class="card-tags"><span class="tag">Sub-groups</span><span class="tag">Cross-tab</span><span class="tag">Risk combos</span></div>
+        <div class="card-cta">Open Dashboard</div>
+      </div>
+
+      <div class="prompt-card animate-in delay-4" style="--card-accent:var(--blue);--card-glow:rgba(74,158,255,0.06);" onclick="showPage('p4')">
+        <div class="card-number">Part 04 · Structured</div>
+        <div class="card-icon">🏗️</div>
+        <div class="card-title">Role, Steps, Format, Goals</div>
+        <div class="card-desc">The most deliberate approach: a role assignment, explicit step-by-step tasks, output format constraints, and quality flags. Like writing a proper research brief instead of asking a favour.</div>
+        <div class="card-tags"><span class="tag">High-risk</span><span class="tag">Comparison</span><span class="tag">Clinical</span></div>
+        <div class="card-cta">Open Dashboard</div>
+      </div>
+
+      <div class="prompt-card animate-in delay-5" style="--card-accent:#c084fc;--card-glow:rgba(192,132,252,0.06);" onclick="showPage('p5')">
+        <div class="card-number">Part 05 · Vibe Coding</div>
+        <div class="card-icon">🌊</div>
+        <div class="card-title">Iterate Until It Clicks</div>
+        <div class="card-desc">Start rough, refine as you go. Five iterations of progressive prompting — each one building on what the last revealed. The most human-feeling way to explore data with AI.</div>
+        <div class="card-tags"><span class="tag">Iterative</span><span class="tag">Exploration</span><span class="tag">Discovery</span></div>
+        <div class="card-cta">Open Dashboard</div>
+      </div>
+
+      <div class="prompt-card animate-in delay-5" style="--card-accent:#a3e635;--card-glow:rgba(163,230,53,0.06);" onclick="showPage('p6')">
+        <div class="card-number">Part 06 · Reflection</div>
+        <div class="card-icon">💡</div>
+        <div class="card-title">What Actually Worked?</div>
+        <div class="card-desc">An honest look at where each technique succeeded, failed, and surprised. Which produced the most reliable output? Where did the model reason poorly? When should you trust it?</div>
+        <div class="card-tags"><span class="tag">Evaluation</span><span class="tag">Reliability</span><span class="tag">Trust</span></div>
+        <div class="card-cta">Open Dashboard</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ OVERVIEW PAGE ═══════════════════════ -->
+<div class="page" id="page-overview">
+  <div class="dash-header">
+    <div class="dash-breadcrumb" onclick="showPage('home')">← Back to Home</div>
+    <div class="dash-title">Dataset Overview</div>
+    <div class="dash-subtitle">Everything you need to know about the heart attack dataset before diving into the prompt analysis.</div>
+    <div class="dash-meta">
+      <span><span class="pulse-dot"></span> 1,000 patients</span>
+      <span>· 8 variables</span>
+      <span>· 0 missing values</span>
+      <span>· Synthetic dataset</span>
+    </div>
+  </div>
+  <div class="dash-body">
+    <div class="kpi-row">
+      <div class="kpi-card animate-in" style="--kpi-c:var(--red);"><div class="kpi-val">60.3</div><div class="kpi-lbl">Mean Age (yrs)</div><div class="kpi-note">SD: 17.3 · Range: 30–89</div></div>
+      <div class="kpi-card animate-in delay-1" style="--kpi-c:var(--amber);"><div class="kpi-val">145</div><div class="kpi-lbl">Mean BP (mmHg)</div><div class="kpi-note">SD: 31.8 · Stage 1 HTN</div></div>
+      <div class="kpi-card animate-in delay-2" style="--kpi-c:var(--teal);"><div class="kpi-val">224</div><div class="kpi-lbl">Mean Cholesterol</div><div class="kpi-note">mg/dL · Borderline high</div></div>
+      <div class="kpi-card animate-in delay-3" style="--kpi-c:var(--blue);"><div class="kpi-val">51.7%</div><div class="kpi-lbl">Diabetic Patients</div><div class="kpi-note">517 of 1,000</div></div>
+      <div class="kpi-card animate-in delay-4" style="--kpi-c:#c084fc;"><div class="kpi-val">65%</div><div class="kpi-lbl">Ever Smoked</div><div class="kpi-note">Current + Former</div></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>Treatment Distribution</h3>
+        <p>All four treatments assigned at nearly equal frequency — a hallmark of synthetic data.</p>
+        <div class="chart-wrap"><canvas id="ovTreatment"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Chest Pain Types</h3>
+        <p>Four presenting symptom categories, each representing roughly one quarter of patients.</p>
+        <div class="chart-wrap"><canvas id="ovChestPain"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-grid-3">
+      <div class="chart-card">
+        <h3>Age Distribution</h3>
+        <p>Mean 60.3 yrs · broadly spread across 30–89</p>
+        <div class="chart-wrap"><canvas id="ovAge"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Blood Pressure</h3>
+        <p>Mean 145 mmHg · Stage 1 hypertension range</p>
+        <div class="chart-wrap"><canvas id="ovBP"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Cholesterol</h3>
+        <p>Mean 224 mg/dL · borderline-high across the board</p>
+        <div class="chart-wrap"><canvas id="ovChol"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>Gender Split</h3>
+        <p>Nearly 50/50 — another sign of balanced synthetic generation.</p>
+        <div class="chart-wrap"><canvas id="ovGender"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Smoking Status</h3>
+        <p>Roughly equal thirds across Never, Current, and Former smokers.</p>
+        <div class="chart-wrap"><canvas id="ovSmoking"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PART 1 — ZERO-SHOT ═══════════════════════ -->
+<div class="page" id="page-p1">
+  <div class="dash-header">
+    <div class="dash-breadcrumb" onclick="showPage('home')">← Home</div>
+    <div class="dash-title" style="color:var(--red)">Part 1 — Zero-Shot Prompting</div>
+    <div class="dash-subtitle">Ask the model cold. No examples, no format hints, no guidance. Just the raw question — and see what comes back.</div>
+  </div>
+  <div class="dash-body">
+
+    <div class="prompt-display">
+      <div class="prompt-display-label">🎯 The Prompt Used</div>
+      <div class="prompt-text">Perform a complete exploratory data analysis on a heart attack dataset. It has 1,000 patients and these columns: Gender, Age, Blood Pressure (mmHg), Cholesterol (mg/dL), Has Diabetes, Smoking Status, Chest Pain Type, and Treatment. Summarize the distributions, identify any interesting patterns, and share your key findings.</div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi-card" style="--kpi-c:var(--red);"><div class="kpi-val">60.3</div><div class="kpi-lbl">Mean Age</div><div class="kpi-note">SD ± 17.3 yrs</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--amber);"><div class="kpi-val">145.4</div><div class="kpi-lbl">Mean BP</div><div class="kpi-note">Stage 1 HTN range</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--teal);"><div class="kpi-val">223.8</div><div class="kpi-lbl">Mean Cholesterol</div><div class="kpi-note">mg/dL · borderline high</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--blue);"><div class="kpi-val">0</div><div class="kpi-lbl">Missing Values</div><div class="kpi-note">Dataset is perfectly clean</div></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>What the Model Reported — Numeric Summary</h3>
+        <p>The zero-shot model correctly produced all standard statistics with no errors or omissions.</p>
+        <div class="bar-list">
+          <div class="bar-item">
+            <div class="bar-row"><span class="bar-label">Age (mean)</span><div class="bar-track"><div class="bar-fill" style="width:67%;background:var(--red);"></div></div><span class="bar-val">60.3</span></div>
+            <div class="bar-sub">Min 30 · Max 89 · SD 17.3</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-row"><span class="bar-label">Blood Pressure</span><div class="bar-track"><div class="bar-fill" style="width:73%;background:var(--amber);"></div></div><span class="bar-val">145.4</span></div>
+            <div class="bar-sub">Min 90 · Max 199 · SD 31.8</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-row"><span class="bar-label">Cholesterol</span><div class="bar-track"><div class="bar-fill" style="width:74%;background:var(--teal);"></div></div><span class="bar-val">223.8</span></div>
+            <div class="bar-sub">Min 150 · Max 299 · SD 42.8</div>
+          </div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>Categorical Distributions Reported</h3>
+        <p>All four treatment types reported at near-equal rates. The model noted this but didn't question it.</p>
+        <div class="chart-wrap"><canvas id="p1Treatment"></canvas></div>
+      </div>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card" style="--ins-c:var(--teal);">
+        <h4>✅ What Went Well</h4>
+        <p>Every number matched the dataset exactly. All 8 columns were addressed. The output was clean, structured, and accurate. A solid starting point for any analysis.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--red);">
+        <h4>⚠️ Where It Fell Short</h4>
+        <p>The model said "high BP suggests cardiovascular risk" — true, but that's Wikipedia, not analysis. It never asked whether diabetics had higher BP, or whether the balanced treatments were suspicious.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--amber);">
+        <h4>🔍 Hallucinations Found</h4>
+        <p>Generic textbook statements presented as data-specific insights. "Elevated cholesterol increases heart attack risk" — accurate, but not derived from this dataset.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--blue);">
+        <h4>📊 Analytical Gaps</h4>
+        <p>No cross-variable analysis. No correlation matrix. No age-group breakdowns. No flag on the perfectly balanced treatment distribution — which is the most suspicious thing in the dataset.</p>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <h3>Zero-Shot Performance Rating</h3>
+      <p>How this technique scored across key analytical dimensions</p>
+      <div class="bar-list" style="margin-top:.8rem;">
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">Accuracy</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:var(--teal);"></div></div><span class="bar-val">9/10</span></div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">Depth</span><div class="bar-track"><div class="bar-fill" style="width:25%;background:var(--red);"></div></div><span class="bar-val">2.5/10</span></div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">Insight Quality</span><div class="bar-track"><div class="bar-fill" style="width:30%;background:var(--amber);"></div></div><span class="bar-val">3/10</span></div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">Hallucination Control</span><div class="bar-track"><div class="bar-fill" style="width:50%;background:var(--blue);"></div></div><span class="bar-val">5/10</span></div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">Effort Required</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:#c084fc;"></div></div><span class="bar-val">None</span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PART 2 — ONE-SHOT ═══════════════════════ -->
+<div class="page" id="page-p2">
+  <div class="dash-header">
+    <div class="dash-breadcrumb" onclick="showPage('home')">← Home</div>
+    <div class="dash-title" style="color:var(--amber)">Part 2 — One-Shot Prompting</div>
+    <div class="dash-subtitle">One example before the question. The model mirrors the structure — and in doing so, reveals the biggest finding in the entire analysis.</div>
+  </div>
+  <div class="dash-body">
+
+    <div class="prompt-display">
+      <div class="prompt-display-label">📎 Example + Prompt</div>
+      <div class="prompt-text">Example — Iris dataset (150 rows, 4 numeric features, 3 flower species):
+  1. Dataset overview: 150 rows, no missing values, 3 balanced classes
+  2. Numeric stats: Sepal length mean=5.84cm, Petal width mean=1.20cm  
+  3. Class distribution: Setosa=33%, Versicolor=33%, Virginica=34%
+  4. Key correlations: Petal length and width strongly correlated (r=0.96)
+  5. Main insight: Setosa is linearly separable from the other two species
+
+Now apply this exact 5-step structure to the Heart Attack dataset.</div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:1.5rem;">
+      <h3>🚨 The Correlation Discovery</h3>
+      <p>Because the example included a correlation step, the model computed one — and found something striking. In real cardiac data, age and BP typically correlate at r≈0.35. Here? Every pair rounds to zero.</p>
+      <div class="chart-wrap" style="margin-top:1rem;"><canvas id="p2Corr"></canvas></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>Structured Output — 5 Steps Applied</h3>
+        <p>The one-shot example forced a consistent analytical framework.</p>
+        <div class="bar-list" style="margin-top:.5rem;">
+          <div class="bar-item"><div class="bar-row"><span class="bar-label" style="width:160px;">Step 1: Overview</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:var(--teal);"></div></div><span class="bar-val">✅</span></div><div class="bar-sub">1000 rows, 8 cols, 0 nulls — clean and complete</div></div>
+          <div class="bar-item"><div class="bar-row"><span class="bar-label" style="width:160px;">Step 2: Numeric Stats</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:var(--teal);"></div></div><span class="bar-val">✅</span></div><div class="bar-sub">All three numeric columns summarised accurately</div></div>
+          <div class="bar-item"><div class="bar-row"><span class="bar-label" style="width:160px;">Step 3: Distributions</span><div class="bar-track"><div class="bar-fill" style="width:90%;background:var(--teal);"></div></div><span class="bar-val">✅</span></div><div class="bar-sub">Noted all treatments ~25% — unusual balance flagged</div></div>
+          <div class="bar-item"><div class="bar-row"><span class="bar-label" style="width:160px;">Step 4: Correlations</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--red);"></div></div><span class="bar-val">🔑</span></div><div class="bar-sub">All pairs ≈ 0.00 — synthetic data flag triggered</div></div>
+          <div class="bar-item"><div class="bar-row"><span class="bar-label" style="width:160px;">Step 5: Key Insight</span><div class="bar-track"><div class="bar-fill" style="width:95%;background:var(--amber);"></div></div><span class="bar-val">✅</span></div><div class="bar-sub">Data likely synthetic — variables generated independently</div></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>One-Shot vs Zero-Shot</h3>
+        <p>How each dimension improved with one example.</p>
+        <div class="chart-wrap"><canvas id="p2Radar"></canvas></div>
+      </div>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card" style="--ins-c:var(--amber);">
+        <h4>💡 What Improved</h4>
+        <p>The structured format forced correlation analysis, which revealed near-zero relationships across all variable pairs — the strongest signal that this is synthetic data. Insight quality jumped significantly.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--red);">
+        <h4>🔎 What Still Didn't Improve</h4>
+        <p>No sub-group analysis emerged. The model still treated the cohort as one block — no age groups, no treatment segments, no risk combinations. One example wasn't enough to unlock that depth.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PART 3 — MULTI-SHOT ═══════════════════════ -->
+<div class="page" id="page-p3">
+  <div class="dash-header">
+    <div class="dash-breadcrumb" onclick="showPage('home')">← Home</div>
+    <div class="dash-title" style="color:var(--teal)">Part 3 — Multi-Shot Prompting</div>
+    <div class="dash-subtitle">Two examples from different domains seed a pattern-recognition mindset. The result: genuine sub-group analysis and the first clinically relevant findings.</div>
+  </div>
+  <div class="dash-body">
+
+    <div class="prompt-display">
+      <div class="prompt-display-label">🔬 Multi-Shot Examples + Prompt</div>
+      <div class="prompt-text">Example 1 (Titanic): Age group × survival crosstab. Gender by class. Class-by-survival %. Key finding: 1st class women had 97% survival.
+
+Example 2 (Superstore): Region × profit crosstab. Category trends. Discount vs profit. Customer segments. Key finding: heavy discounting in Furniture drives losses.
+
+Now apply this same pattern — segment × outcome crosstabs, risk combinations, trend analysis — to the Heart Attack dataset.</div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>Treatment Choice by Age Group</h3>
+        <p>The first genuinely clinical finding: angioplasty peaks at 30% in the youngest cohort; medication rises steadily with age.</p>
+        <div class="chart-wrap"><canvas id="p3AgeTreat"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Mean BP by Risk Combination</h3>
+        <p>Diabetes + smoking cross-analysis. In real data, diabetic smokers should have BP 5–15 mmHg higher. Here, all groups land within 6 mmHg of each other.</p>
+        <div class="chart-wrap"><canvas id="p3RiskBP"></canvas></div>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi-card" style="--kpi-c:var(--teal);"><div class="kpi-val">30%</div><div class="kpi-lbl">Angioplasty (30–44)</div><div class="kpi-note">Peaks in youngest group</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--amber);"><div class="kpi-val">27%</div><div class="kpi-lbl">Medication (75–89)</div><div class="kpi-note">Rises with age</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--red);"><div class="kpi-val">6 mmHg</div><div class="kpi-lbl">Max BP Difference</div><div class="kpi-note">Across all risk combos</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--blue);"><div class="kpi-val">Low</div><div class="kpi-lbl">Hallucination Risk</div><div class="kpi-note">Examples grounded output</div></div>
+    </div>
+
+    <div class="chart-card">
+      <h3>All 6 Risk Profiles — Blood Pressure</h3>
+      <p>Diabetes status (Yes/No) crossed with smoking history. Any real risk-factor signal should show clear separation. It doesn't.</p>
+      <div class="bar-list" style="margin-top:.5rem;">
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">No DM / Former</span><div class="bar-track"><div class="bar-fill" style="width:88%;background:var(--amber);"></div></div><span class="bar-val">148.2</span></div><div class="bar-sub">n=144</div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">Yes DM / Former</span><div class="bar-track"><div class="bar-fill" style="width:86%;background:var(--red);"></div></div><span class="bar-val">147.1</span></div><div class="bar-sub">n=179</div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">Yes DM / Current</span><div class="bar-track"><div class="bar-fill" style="width:85%;background:var(--red);"></div></div><span class="bar-val">146.0</span></div><div class="bar-sub">n=161</div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">No DM / Never</span><div class="bar-track"><div class="bar-fill" style="width:85%;background:var(--amber);"></div></div><span class="bar-val">145.4</span></div><div class="bar-sub">n=175</div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">No DM / Current</span><div class="bar-track"><div class="bar-fill" style="width:84%;background:var(--amber);"></div></div><span class="bar-val">144.7</span></div><div class="bar-sub">n=164</div></div>
+        <div class="bar-item"><div class="bar-row"><span class="bar-label">Yes DM / Never</span><div class="bar-track"><div class="bar-fill" style="width:83%;background:var(--red);"></div></div><span class="bar-val">141.9</span></div><div class="bar-sub">n=177</div></div>
+      </div>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card" style="--ins-c:var(--teal);">
+        <h4>📈 Best Output of Any Technique So Far</h4>
+        <p>The examples from Titanic and Superstore seeded a pattern of segment × outcome thinking that the model applied immediately — age groups, risk combos, cross-tabs. This is what real analysis looks like.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--blue);">
+        <h4>🧩 The Clinical Age Pattern</h4>
+        <p>Even in synthetic data, the model captured something real: younger patients lean toward angioplasty; older patients toward medication. This matches actual clinical guidelines for elderly patients.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PART 4 — STRUCTURED ═══════════════════════ -->
+<div class="page" id="page-p4">
+  <div class="dash-header">
+    <div class="dash-breadcrumb" onclick="showPage('home')">← Home</div>
+    <div class="dash-title" style="color:var(--blue)">Part 4 — Structured Prompting</div>
+    <div class="dash-subtitle">Role assignment, step-by-step tasks, output format constraints, and specific analytical goals. The most controlled, reliable approach.</div>
+  </div>
+  <div class="dash-body">
+
+    <div class="prompt-display">
+      <div class="prompt-display-label">🏗️ Structured Prompt</div>
+      <div class="prompt-text">Role: You are a senior cardiologist and biostatistician reviewing patient data.
+
+Step 1: Identify all patients who meet high-risk criteria: BP > 160 AND Cholesterol > 250 AND Diabetic = Yes.
+Step 2: Compare the clinical profiles of CABG vs Lifestyle Changes patients.
+Step 3: Assess whether smoking status is associated with treatment assignment.
+Step 4: Summarise top 3 actionable clinical insights in plain language.
+
+Format: Use comparison tables. Keep response under 300 words. Flag any data quality concerns.</div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi-card" style="--kpi-c:var(--red);"><div class="kpi-val">64</div><div class="kpi-lbl">High-Risk Patients</div><div class="kpi-note">BP>160 + Chol>250 + DM</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--amber);"><div class="kpi-val">6.4%</div><div class="kpi-lbl">of Full Cohort</div><div class="kpi-note">Still treated randomly</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--teal);"><div class="kpi-val">1.0 yr</div><div class="kpi-lbl">Age Diff (CABG vs LS)</div><div class="kpi-note">Clinically negligible</div></div>
+      <div class="kpi-card" style="--kpi-c:var(--blue);"><div class="kpi-val">⚠️ Flag</div><div class="kpi-lbl">Data Quality</div><div class="kpi-note">Identical clinical profiles</div></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>High-Risk vs Full Cohort — Treatment Assignment</h3>
+        <p>Even the most severely ill patients (n=64) receive treatments at near-identical rates to the full cohort. This only makes sense in synthetic data.</p>
+        <div class="chart-wrap"><canvas id="p4HighRisk"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>CABG vs Lifestyle Changes — Clinical Profile</h3>
+        <p>Patients assigned to open-heart surgery look almost identical to those given lifestyle advice. In real clinical data, this gap would be enormous.</p>
+        <div class="bar-list" style="margin-top:.8rem;">
+          <div class="bar-item">
+            <div class="bar-row"><span class="bar-label">CABG Age</span><div class="bar-track"><div class="bar-fill" style="width:66%;background:var(--blue);"></div></div><span class="bar-val">59.3</span></div>
+            <div class="bar-sub">vs Lifestyle Changes: 60.3 yrs — difference: 1.0 yr</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-row"><span class="bar-label">CABG BP</span><div class="bar-track"><div class="bar-fill" style="width:73%;background:var(--red);"></div></div><span class="bar-val">146.2</span></div>
+            <div class="bar-sub">vs Lifestyle Changes: 148.3 mmHg — difference: 2.1 mmHg</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-row"><span class="bar-label">CABG Cholesterol</span><div class="bar-track"><div class="bar-fill" style="width:74%;background:var(--amber);"></div></div><span class="bar-val">223.0</span></div>
+            <div class="bar-sub">vs Lifestyle Changes: 224.5 mg/dL — difference: 1.5 mg/dL</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:1.5rem;">
+      <h3>Smoking Status × Treatment Assignment</h3>
+      <p>If smoking status influenced clinical decisions, we'd expect current smokers to receive more aggressive interventions. Instead: all groups at ~25% for every treatment.</p>
+      <div class="chart-wrap"><canvas id="p4Smoking"></canvas></div>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card" style="--ins-c:var(--blue);">
+        <h4>🎯 Clinical Insight 1</h4>
+        <p>Age-based treatment patterns are clinically plausible: angioplasty in the young, medication in the elderly. Even synthetic data preserved this real-world clinical logic.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--teal);">
+        <h4>🎯 Clinical Insight 2</h4>
+        <p>The 64 high-risk patients (BP>160, Chol>250, Diabetic) represent a priority subgroup for intervention planning — even if their treatment here is randomly assigned.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--red);">
+        <h4>⚠️ Clinical Insight 3</h4>
+        <p>Do not use this dataset to train risk models or inform real clinical decisions. Near-zero correlations and random treatment assignment make it unsuitable for evidence-based practice.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--amber);">
+        <h4>📌 Structured Prompting Verdict</h4>
+        <p>Most reliable technique overall. Every output section was anticipated, bounded, and well-formatted. The role assignment pushed the model toward clinical language rather than generic statistics.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PART 5 — VIBE CODING ═══════════════════════ -->
+<div class="page" id="page-p5">
+  <div class="dash-header">
+    <div class="dash-breadcrumb" onclick="showPage('home')">← Home</div>
+    <div class="dash-title" style="color:#c084fc">Part 5 — Vibe Coding</div>
+    <div class="dash-subtitle">Start rough. Refine as you go. Five iterations — each one building on what the last revealed. The most human-feeling way to explore data with AI.</div>
+  </div>
+  <div class="dash-body">
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>Output Quality by Iteration</h3>
+        <p>How each prompt refinement elevated the analytical depth score (out of 10).</p>
+        <div class="chart-wrap"><canvas id="p5Progress"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Final Result — Age Group × Treatment</h3>
+        <p>The breakthrough finding from Iteration 4: the first genuinely clinical pattern discovered through pure refinement.</p>
+        <div class="chart-wrap"><canvas id="p5AgeTreat"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:1.5rem;">
+      <h3>The 5 Iterations — Full Journey</h3>
+      <p>Follow the evolution from flat statistics to targeted sub-group analysis</p>
+      <div class="timeline" style="margin-top:1.5rem;">
+        <div class="timeline-item">
+          <div class="timeline-line"><div class="timeline-dot" style="--td-color:var(--text3)">V1</div><div class="timeline-connector"></div></div>
+          <div class="timeline-content">
+            <div class="timeline-title">Iteration 1 — The Opener</div>
+            <div class="timeline-prompt">"Describe the heart attack dataset numerically."</div>
+            <div class="timeline-result">Got basic describe() output — count, mean, SD, min, max. Accurate but completely flat. No context, no sub-groups, nothing to act on.</div>
+            <div class="timeline-score">⬛⬛⬜⬜⬜⬜⬜⬜⬜⬜ 2/10 depth</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-line"><div class="timeline-dot" style="--td-color:var(--blue)">V2</div><div class="timeline-connector"></div></div>
+          <div class="timeline-content">
+            <div class="timeline-title">Iteration 2 — First Segment</div>
+            <div class="timeline-prompt">"Show mean Age, BP, and Cholesterol separately for male and female patients."</div>
+            <div class="timeline-result">Gender breakdown added. Male BP: 145.8 mmHg vs Female: 145.1 mmHg. Cholesterol differed by 2.4 mg/dL. Differences were too tiny to be meaningful — but it showed segmentation was possible.</div>
+            <div class="timeline-score">⬛⬛⬛⬜⬜⬜⬜⬜⬜⬜ 3.5/10 depth</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-line"><div class="timeline-dot" style="--td-color:var(--teal)">V3</div><div class="timeline-connector"></div></div>
+          <div class="timeline-content">
+            <div class="timeline-title">Iteration 3 — Adding Spread</div>
+            <div class="timeline-prompt">"For each smoking status group, show mean AND standard deviation of Blood Pressure."</div>
+            <div class="timeline-result">Smoking status × BP with SD. Means: Never=143.6, Current=145.3, Former=147.6. All SDs around 31–32. The similar standard deviations confirmed no group had unusual variability — still no dramatic signal.</div>
+            <div class="timeline-score">⬛⬛⬛⬛⬜⬜⬜⬜⬜⬜ 4.5/10 depth</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-line"><div class="timeline-dot" style="--td-color:var(--amber)">V4</div><div class="timeline-connector"></div></div>
+          <div class="timeline-content">
+            <div class="timeline-title">Iteration 4 — The Breakthrough 🔥</div>
+            <div class="timeline-prompt">"Break treatment assignment into age groups (30–44, 45–59, 60–74, 75–89) and show as percentages."</div>
+            <div class="timeline-result">First genuinely interesting output: Angioplasty peaked at 30% in the 30–44 group. Medication climbed from 17% to 27% across age groups. This matched real clinical practice. The model found a real pattern — with human direction.</div>
+            <div class="timeline-score">⬛⬛⬛⬛⬛⬛⬜⬜⬜⬜ 6.5/10 depth</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-line"><div class="timeline-dot" style="--td-color:#c084fc">V5</div></div>
+          <div class="timeline-content">
+            <div class="timeline-title">Iteration 5 — Targeted Sub-Group</div>
+            <div class="timeline-prompt">"Filter only current smokers with diabetes. Show count, mean BP, mean cholesterol, and treatment breakdown."</div>
+            <div class="timeline-result">n=161 patients. Mean BP=146.0 mmHg. Mean Chol=226.4 mg/dL. Treatments: Lifestyle 29%, CABG 26%, Angioplasty 23%, Medication 22%. Even in this high-risk sub-group — treatment was near-random. Final confirmation of synthetic data.</div>
+            <div class="timeline-score">⬛⬛⬛⬛⬛⬛⬛⬛⬜⬜ 8.5/10 depth</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card" style="--ins-c:#c084fc;">
+        <h4>🧠 Human Judgment: Every Pivot</h4>
+        <p>The model executed at each step. But every meaningful analytical pivot — segment by gender, add SD, switch to age groups, create the high-risk filter — came from human direction. The AI was the analyst's tool, not the analyst.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--teal);">
+        <h4>🌊 Best for Discovery</h4>
+        <p>Vibe coding is unmatched for open-ended exploration where you don't know in advance what's interesting. You let the data surprise you — and then you follow the surprise. Multi-shot for patterns; vibe coding for the unknown.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PART 6 — REFLECTION ═══════════════════════ -->
+<div class="page" id="page-p6">
+  <div class="dash-header">
+    <div class="dash-breadcrumb" onclick="showPage('home')">← Home</div>
+    <div class="dash-title" style="color:#a3e635">Part 6 — Critical Reflection</div>
+    <div class="dash-subtitle">An honest assessment. Which technique won? Where did the model fail? When should you trust AI-generated analysis — and when should you not?</div>
+  </div>
+  <div class="dash-body">
+
+    <div class="compare-grid">
+      <div class="compare-card">
+        <h4>Zero-Shot</h4>
+        <div class="compare-metric"><div class="compare-metric-label">Accuracy</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:90%;background:var(--teal);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Depth</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:25%;background:var(--red);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Reliability</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:50%;background:var(--amber);"></div></div></div>
+        <div class="compare-score">4.5</div>
+        <div style="font-size:.7rem;color:var(--text3);margin-top:.2rem;">overall score</div>
+      </div>
+      <div class="compare-card">
+        <h4>One-Shot</h4>
+        <div class="compare-metric"><div class="compare-metric-label">Accuracy</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:90%;background:var(--teal);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Depth</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:55%;background:var(--amber);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Reliability</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:65%;background:var(--blue);"></div></div></div>
+        <div class="compare-score">6.5</div>
+        <div style="font-size:.7rem;color:var(--text3);margin-top:.2rem;">overall score</div>
+      </div>
+      <div class="compare-card">
+        <h4>Multi-Shot</h4>
+        <div class="compare-metric"><div class="compare-metric-label">Accuracy</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:90%;background:var(--teal);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Depth</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:80%;background:var(--teal);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Reliability</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:75%;background:var(--teal);"></div></div></div>
+        <div class="compare-score">7.8</div>
+        <div style="font-size:.7rem;color:var(--text3);margin-top:.2rem;">overall score</div>
+      </div>
+      <div class="compare-card">
+        <h4>Structured</h4>
+        <div class="compare-metric"><div class="compare-metric-label">Accuracy</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:95%;background:var(--teal);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Depth</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:85%;background:var(--teal);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Reliability</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:95%;background:var(--teal);"></div></div></div>
+        <div class="compare-score" style="color:#a3e635;">9.0</div>
+        <div style="font-size:.7rem;color:var(--text3);margin-top:.2rem;">overall score 🏆</div>
+      </div>
+      <div class="compare-card">
+        <h4>Vibe Coding</h4>
+        <div class="compare-metric"><div class="compare-metric-label">Accuracy</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:85%;background:var(--teal);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Depth</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:85%;background:var(--blue);"></div></div></div>
+        <div class="compare-metric"><div class="compare-metric-label">Reliability</div><div class="compare-metric-bar"><div class="compare-metric-fill" style="width:70%;background:var(--blue);"></div></div></div>
+        <div class="compare-score">8.2</div>
+        <div style="font-size:.7rem;color:var(--text3);margin-top:.2rem;">overall score</div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>Overall Scores Comparison</h3>
+        <p>Structured prompting wins on reliability; Vibe Coding and Multi-Shot win on discovery potential.</p>
+        <div class="chart-wrap"><canvas id="p6Scores"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Hallucination Risk by Technique</h3>
+        <p>More structure, less hallucination — but also less surprise. The trade-off is real.</p>
+        <div class="chart-wrap"><canvas id="p6Hallu"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:1.5rem;">
+      <h3>When to Trust LLM Analysis — and When Not To</h3>
+      <p>A practical guide based on what we observed across all five techniques</p>
+      <div style="overflow-x:auto;margin-top:1rem;">
+        <table class="data-table">
+          <thead><tr><th>Scenario</th><th>Trust Level</th><th>Reasoning</th></tr></thead>
+          <tbody>
+            <tr><td class="highlight">Initial EDA on a clean dataset</td><td><span class="badge badge-green">High</span></td><td>Descriptive stats are deterministic. The model computes them accurately and consistently.</td></tr>
+            <tr><td class="highlight">Generating hypotheses</td><td><span class="badge badge-blue">Medium–High</span></td><td>Great for pointing analysts toward interesting sub-groups. But hypotheses still need proper statistical testing.</td></tr>
+            <tr><td class="highlight">Pattern discovery with examples</td><td><span class="badge badge-blue">Medium</span></td><td>Multi-shot and vibe coding find real patterns — but they also find apparent patterns in random data.</td></tr>
+            <tr><td class="highlight">Clinical risk stratification</td><td><span class="badge badge-red">Low</span></td><td>Life-critical decisions require validated, peer-reviewed models. LLM output is not a clinical tool.</td></tr>
+            <tr><td class="highlight">Statistical significance testing</td><td><span class="badge badge-red">Very Low</span></td><td>LLMs don't run ANOVA, t-tests, or chi-square natively. Confidence claims without code execution should be doubted.</td></tr>
+            <tr><td class="highlight">Synthetic or toy datasets</td><td><span class="badge badge-amber">Caution</span></td><td>Fine for learning. But findings cannot be generalised to real populations without validation.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="insight-grid">
+      <div class="insight-card" style="--ins-c:#a3e635;">
+        <h4>🏆 Which Technique Won?</h4>
+        <p>Structured prompting was the most reliable. When role, tasks, format, and goals were all spelled out, the model behaved like a focused analyst — no drift, no generic statements, no off-topic output.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--red);">
+        <h4>💀 Where the Model Failed</h4>
+        <p>It accepted perfectly balanced treatment distributions (all ~25%) without question. A human analyst would immediately suspect synthetic data. The model needed explicit prompting to reach that conclusion.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:var(--amber);">
+        <h4>🔄 Did Structure Always Help?</h4>
+        <p>Mostly yes — but highly structured prompts narrowed discovery. The unexpected synthetic data flag in Part 2 only emerged in a freer context. Exploration first, structure for validation.</p>
+      </div>
+      <div class="insight-card" style="--ins-c:#c084fc;">
+        <h4>🤝 The Real Takeaway</h4>
+        <p>The model was a fast, accurate, tireless executor. But it was never the analyst. Every meaningful pivot — what to segment, what to filter, what matters — came from the human side of the conversation.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════════ -->
+<script>
+// ─── Page Router ───────────────────────────────────────
+const pageMap = {
+  home:'page-home', overview:'page-overview',
+  p1:'page-p1', p2:'page-p2', p3:'page-p3',
+  p4:'page-p4', p5:'page-p5', p6:'page-p6'
+};
+const navMap = {
+  home:'nav-home', overview:'nav-overview',
+  p1:'nav-p1', p2:'nav-p2', p3:'nav-p3',
+  p4:'nav-p4', p5:'nav-p5', p6:'nav-p6'
+};
+let chartsInit = {};
+
+function showPage(id) {
+  Object.values(pageMap).forEach(p => document.getElementById(p).classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+  document.getElementById(pageMap[id]).classList.add('active');
+  if(navMap[id]) document.getElementById(navMap[id]).classList.add('active');
+  window.scrollTo(0,0);
+  if(!chartsInit[id]) { initCharts(id); chartsInit[id]=true; }
+}
+
+// ─── Chart Defaults ────────────────────────────────────
+Chart.defaults.color = '#6b8aaa';
+Chart.defaults.font.family = "'Syne', sans-serif";
+Chart.defaults.font.size = 11;
+const G = 'rgba(30,48,80,0.7)';
+
+const COLORS = {
+  red:'#e84040', amber:'#f0a500', teal:'#0fb8a0',
+  blue:'#4a9eff', purple:'#c084fc', green:'#a3e635',
+  red_a:'rgba(232,64,64,0.7)', amber_a:'rgba(240,165,0,0.7)',
+  teal_a:'rgba(15,184,160,0.7)', blue_a:'rgba(74,158,255,0.7)',
+  purple_a:'rgba(192,132,252,0.7)'
+};
+
+function baseOpts(extra={}) {
+  return {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{ display:false }, tooltip:{ backgroundColor:'#0e1623', borderColor:'#1e3050', borderWidth:1, padding:10, titleFont:{family:'JetBrains Mono',size:11}, bodyFont:{family:'JetBrains Mono',size:10} } },
+    scales:{ x:{ grid:{ color:G }, ticks:{ color:'#5a7a99' } }, y:{ grid:{ color:G }, ticks:{ color:'#5a7a99' } } },
+    ...extra
+  };
+}
+
+// ─── Chart Initializers ────────────────────────────────
+function initCharts(page) {
+  if(page==='overview') {
+    new Chart(document.getElementById('ovTreatment'), {
+      type:'doughnut',
+      data:{ labels:['Lifestyle Changes','CABG','Angioplasty','Medication'],
+        datasets:[{ data:[269,252,247,232], backgroundColor:[COLORS.teal_a,COLORS.blue_a,COLORS.red_a,COLORS.amber_a], borderWidth:0, hoverOffset:6 }] },
+      options:{ responsive:true, maintainAspectRatio:true, cutout:'65%',
+        plugins:{ legend:{ display:true, position:'bottom', labels:{ color:'#9bb3cc', padding:12, font:{size:10} } } } }
+    });
+    new Chart(document.getElementById('ovChestPain'), {
+      type:'bar',
+      data:{ labels:['Non-anginal','Asymptomatic','Typical Angina','Atypical Angina'],
+        datasets:[{ data:[261,255,243,241], backgroundColor:[COLORS.red_a,COLORS.amber_a,COLORS.teal_a,COLORS.blue_a], borderRadius:6, borderSkipped:false }] },
+      options:baseOpts()
+    });
+    new Chart(document.getElementById('ovAge'), {
+      type:'bar',
+      data:{ labels:['30-44','45-59','60-74','75-89'],
+        datasets:[{ data:[236,249,254,261], backgroundColor:COLORS.red_a, borderRadius:5, borderSkipped:false }] },
+      options:baseOpts()
+    });
+    new Chart(document.getElementById('ovBP'), {
+      type:'bar',
+      data:{ labels:['90-119','120-149','150-179','180+'],
+        datasets:[{ data:[211,309,296,184], backgroundColor:COLORS.amber_a, borderRadius:5, borderSkipped:false }] },
+      options:baseOpts()
+    });
+    new Chart(document.getElementById('ovChol'), {
+      type:'bar',
+      data:{ labels:['150-199','200-249','250-299'],
+        datasets:[{ data:[254,392,354], backgroundColor:COLORS.teal_a, borderRadius:5, borderSkipped:false }] },
+      options:baseOpts()
+    });
+    new Chart(document.getElementById('ovGender'), {
+      type:'doughnut',
+      data:{ labels:['Female','Male'],
+        datasets:[{ data:[510,490], backgroundColor:[COLORS.purple_a,COLORS.blue_a], borderWidth:0, hoverOffset:6 }] },
+      options:{ responsive:true, maintainAspectRatio:true, cutout:'60%',
+        plugins:{ legend:{ display:true, position:'bottom', labels:{ color:'#9bb3cc', padding:12 } } } }
+    });
+    new Chart(document.getElementById('ovSmoking'), {
+      type:'polarArea',
+      data:{ labels:['Never','Current','Former'],
+        datasets:[{ data:[352,325,323], backgroundColor:[COLORS.teal_a,COLORS.red_a,COLORS.amber_a], borderWidth:0 }] },
+      options:{ responsive:true, maintainAspectRatio:true,
+        plugins:{ legend:{ display:true, position:'bottom', labels:{ color:'#9bb3cc', padding:10 } } },
+        scales:{ r:{ grid:{ color:G }, ticks:{ display:false } } } }
+    });
+  }
+
+  if(page==='p1') {
+    new Chart(document.getElementById('p1Treatment'), {
+      type:'horizontalBar'||'bar',
+      data:{ labels:['Lifestyle\nChanges','CABG','Angioplasty','Medication'],
+        datasets:[{ data:[269,252,247,232], backgroundColor:[COLORS.teal_a,COLORS.blue_a,COLORS.red_a,COLORS.amber_a], borderRadius:6, borderSkipped:false }] },
+      options:{ ...baseOpts(), indexAxis:'y' }
+    });
+  }
+
+  if(page==='p2') {
+    new Chart(document.getElementById('p2Corr'), {
+      type:'bar',
+      data:{
+        labels:['Age vs BP','BP vs Chol','Age vs Chol','Gender vs BP','Diabetes vs BP'],
+        datasets:[
+          { label:'This Dataset', data:[0.003,0.044,0.002,0.010,0.016], backgroundColor:COLORS.red_a, borderRadius:4, borderSkipped:false },
+          { label:'Expected (Real Data)', data:[0.35,0.25,0.20,0.18,0.28], backgroundColor:COLORS.blue_a, borderRadius:4, borderSkipped:false }
+        ]
+      },
+      options:{ ...baseOpts(), plugins:{ ...baseOpts().plugins, legend:{ display:true, position:'top', labels:{ color:'#9bb3cc', padding:12, font:{size:10} } } } }
+    });
+    new Chart(document.getElementById('p2Radar'), {
+      type:'radar',
+      data:{
+        labels:['Structure','Insight Quality','Correlation Analysis','Hallucination Control','Depth'],
+        datasets:[
+          { label:'Zero-Shot', data:[3,3,1,5,2.5], fill:true, backgroundColor:'rgba(232,64,64,0.15)', borderColor:COLORS.red, pointBackgroundColor:COLORS.red },
+          { label:'One-Shot', data:[8,7,9,7,6], fill:true, backgroundColor:'rgba(240,165,0,0.15)', borderColor:COLORS.amber, pointBackgroundColor:COLORS.amber }
+        ]
+      },
+      options:{ responsive:true, maintainAspectRatio:true,
+        plugins:{ legend:{ display:true, position:'top', labels:{ color:'#9bb3cc', padding:10, font:{size:10} } } },
+        scales:{ r:{ min:0, max:10, grid:{ color:G }, angleLines:{ color:G }, ticks:{ display:false }, pointLabels:{ color:'#9bb3cc', font:{size:10} } } } }
+    });
+  }
+
+  if(page==='p3') {
+    new Chart(document.getElementById('p3AgeTreat'), {
+      type:'bar',
+      data:{
+        labels:['30–44','45–59','60–74','75–89'],
+        datasets:[
+          { label:'Angioplasty', data:[30,23,25,21], backgroundColor:COLORS.red_a, borderRadius:4, borderSkipped:false },
+          { label:'CABG', data:[22,28,25,24], backgroundColor:COLORS.blue_a, borderRadius:4, borderSkipped:false },
+          { label:'Lifestyle Changes', data:[31,27,24,28], backgroundColor:COLORS.teal_a, borderRadius:4, borderSkipped:false },
+          { label:'Medication', data:[17,22,26,27], backgroundColor:COLORS.amber_a, borderRadius:4, borderSkipped:false }
+        ]
+      },
+      options:{ ...baseOpts(), plugins:{ ...baseOpts().plugins, legend:{ display:true, position:'top', labels:{ color:'#9bb3cc', font:{size:10}, padding:10 } } } }
+    });
+    new Chart(document.getElementById('p3RiskBP'), {
+      type:'bar',
+      data:{
+        labels:['No DM\nNever','No DM\nCurrent','No DM\nFormer','Yes DM\nNever','Yes DM\nCurrent','Yes DM\nFormer'],
+        datasets:[{ data:[145.4,144.7,148.2,141.9,146.0,147.1],
+          backgroundColor:[COLORS.amber_a,COLORS.amber_a,COLORS.amber_a,COLORS.red_a,COLORS.red_a,COLORS.red_a],
+          borderRadius:5, borderSkipped:false }]
+      },
+      options:{ ...baseOpts(), scales:{ x:{ grid:{ color:G }, ticks:{ color:'#5a7a99', font:{size:9} } }, y:{ grid:{ color:G }, ticks:{ color:'#5a7a99' }, min:138, max:152 } } }
+    });
+  }
+
+  if(page==='p4') {
+    new Chart(document.getElementById('p4HighRisk'), {
+      type:'bar',
+      data:{
+        labels:['Lifestyle\nChanges','CABG','Angioplasty','Medication'],
+        datasets:[
+          { label:'Full Cohort', data:[26.9,25.2,24.7,23.2], backgroundColor:COLORS.blue_a, borderRadius:4, borderSkipped:false },
+          { label:'High-Risk (n=64)', data:[29.7,25.0,18.8,26.6], backgroundColor:COLORS.red_a, borderRadius:4, borderSkipped:false }
+        ]
+      },
+      options:{ ...baseOpts(), plugins:{ ...baseOpts().plugins, legend:{ display:true, position:'top', labels:{ color:'#9bb3cc', font:{size:10}, padding:10 } } } }
+    });
+    new Chart(document.getElementById('p4Smoking'), {
+      type:'bar',
+      data:{
+        labels:['Lifestyle\nChanges','CABG','Angioplasty','Medication'],
+        datasets:[
+          { label:'Never', data:[27,25,25,23], backgroundColor:COLORS.teal_a, borderRadius:4, borderSkipped:false },
+          { label:'Current', data:[27,27,24,22], backgroundColor:COLORS.red_a, borderRadius:4, borderSkipped:false },
+          { label:'Former', data:[25,24,25,26], backgroundColor:COLORS.amber_a, borderRadius:4, borderSkipped:false }
+        ]
+      },
+      options:{ ...baseOpts(), plugins:{ ...baseOpts().plugins, legend:{ display:true, position:'top', labels:{ color:'#9bb3cc', font:{size:10}, padding:10 } } } }
+    });
+  }
+
+  if(page==='p5') {
+    new Chart(document.getElementById('p5Progress'), {
+      type:'line',
+      data:{
+        labels:['V1\nBasic','V2\nGender','V3\nSmoking','V4\nAge Groups','V5\nHigh-Risk'],
+        datasets:[{ data:[2,3.5,4.5,6.5,8.5],
+          borderColor:'#c084fc', backgroundColor:'rgba(192,132,252,0.1)',
+          fill:true, tension:0.4, pointBackgroundColor:'#c084fc', pointRadius:6, pointHoverRadius:8,
+          borderWidth:2.5 }]
+      },
+      options:{ ...baseOpts(), scales:{ y:{ min:0, max:10, grid:{ color:G }, ticks:{ color:'#5a7a99' } }, x:{ grid:{ color:G }, ticks:{ color:'#5a7a99', font:{size:9} } } } }
+    });
+    new Chart(document.getElementById('p5AgeTreat'), {
+      type:'bar',
+      data:{
+        labels:['30–44','45–59','60–74','75–89'],
+        datasets:[
+          { label:'Angioplasty', data:[30,23,25,21], backgroundColor:COLORS.red_a, borderRadius:4, borderSkipped:false },
+          { label:'Medication', data:[17,22,26,27], backgroundColor:COLORS.amber_a, borderRadius:4, borderSkipped:false }
+        ]
+      },
+      options:{ ...baseOpts(), plugins:{ ...baseOpts().plugins, legend:{ display:true, position:'top', labels:{ color:'#9bb3cc', font:{size:10}, padding:10 } } } }
+    });
+  }
+
+  if(page==='p6') {
+    new Chart(document.getElementById('p6Scores'), {
+      type:'bar',
+      data:{
+        labels:['Zero-Shot','One-Shot','Multi-Shot','Structured','Vibe Coding'],
+        datasets:[{ data:[4.5,6.5,7.8,9.0,8.2],
+          backgroundColor:[COLORS.red_a,COLORS.amber_a,COLORS.teal_a,'rgba(163,230,53,0.7)',COLORS.purple_a],
+          borderRadius:6, borderSkipped:false }]
+      },
+      options:{ ...baseOpts(), scales:{ y:{ min:0, max:10, grid:{ color:G }, ticks:{ color:'#5a7a99' } }, x:{ grid:{ color:G }, ticks:{ color:'#5a7a99' } } } }
+    });
+    new Chart(document.getElementById('p6Hallu'), {
+      type:'bar',
+      data:{
+        labels:['Zero-Shot','One-Shot','Multi-Shot','Structured','Vibe Coding'],
+        datasets:[{
+          label:'Hallucination Risk (higher = worse)',
+          data:[8.5,6.0,3.5,1.5,4.5],
+          backgroundColor:[COLORS.red_a,COLORS.amber_a,COLORS.blue_a,COLORS.teal_a,COLORS.purple_a],
+          borderRadius:6, borderSkipped:false
+        }]
+      },
+      options:{ ...baseOpts(), scales:{ y:{ min:0, max:10, grid:{ color:G }, ticks:{ color:'#5a7a99' } }, x:{ grid:{ color:G }, ticks:{ color:'#5a7a99' } } } }
+    });
+  }
+}
+
+// Init home page charts (overview loads on demand)
+window.addEventListener('load', () => {
+  chartsInit['home'] = true; // no charts on home
+});
+
+// Animate bars on page load
+function animateBars() {
+  document.querySelectorAll('.bar-fill').forEach((el,i) => {
+    const target = el.style.width;
+    el.style.width = '0%';
+    setTimeout(() => { el.style.width = target; }, 50 + i*30);
+  });
+}
+const observer = new MutationObserver(() => animateBars());
+observer.observe(document.body, { childList:true, subtree:true });
+setTimeout(animateBars, 100);
+</script>
+</body>
+</html>
